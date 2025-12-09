@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Sebaran Alumni</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal" x-data="dashboard()">
+
+    <nav class="bg-blue-800 p-4 shadow-lg text-white sticky top-0 z-50">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="font-bold text-xl">🎓 Tracer Study Dashboard</h1>
+            <div class="text-sm bg-blue-700 py-1 px-3 rounded">Data Angkatan 1 - 6</div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-lg shadow p-5 border-l-4 border-blue-500">
+                <div class="text-gray-500 text-sm font-medium">Total Alumni</div>
+                <div class="text-3xl font-bold" x-text="filteredData.length"></div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-5 border-l-4 border-green-500">
+                <div class="text-gray-500 text-sm font-medium">Di PTN</div>
+                <div class="text-3xl font-bold" x-text="filteredData.filter(d => d.kategori === 'PTN').length"></div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-5 border-l-4 border-purple-500">
+                <div class="text-gray-500 text-sm font-medium">Luar Negeri</div>
+                <div class="text-3xl font-bold" x-text="filteredData.filter(d => d.kategori === 'Luar Negeri').length"></div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-5 border-l-4 border-yellow-500">
+                <div class="text-gray-500 text-sm font-medium">PTS/Swasta</div>
+                <div class="text-3xl font-bold" x-text="filteredData.filter(d => ['PTS', 'Swasta'].includes(d.kategori)).length"></div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6 mb-8">
+            <h2 class="text-lg font-bold mb-4 text-gray-700">Filter Data</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Cari Nama / Kampus</label>
+                    <input x-model="search" type="text" placeholder="Ketik nama alumni..." class="w-full p-2 border rounded focus:ring-blue-500 focus:border-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Pilih Angkatan</label>
+                    <select x-model="selectedBatch" class="w-full p-2 border rounded bg-white">
+                        <option value="all">Semua Angkatan</option>
+                        <option value="1">Angkatan 1</option>
+                        <option value="2">Angkatan 2</option>
+                        <option value="3">Angkatan 3</option>
+                        <option value="4">Angkatan 4</option>
+                        <option value="5">Angkatan 5</option>
+                        <option value="6">Angkatan 6</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Pilih Kategori</label>
+                    <select x-model="selectedCategory" class="w-full p-2 border rounded bg-white">
+                        <option value="all">Semua Kategori</option>
+                        <option value="PTN">PTN</option>
+                        <option value="Luar Negeri">Luar Negeri</option>
+                        <option value="PTS">PTS / Swasta</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="font-bold text-gray-700 mb-4 text-center">Sebaran Kategori (Filtered)</h3>
+                <div class="relative h-64">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="font-bold text-gray-700 mb-4 text-center">Top 5 Kampus Terpopuler (Filtered)</h3>
+                <div class="relative h-64">
+                    <canvas id="campusChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                <h3 class="font-bold text-gray-700">Detail Data Alumni</h3>
+                <span class="text-xs text-gray-500" x-text="`Menampilkan ${filteredData.length} data`"></span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left text-sm whitespace-nowrap">
+                    <thead class="uppercase tracking-wider border-b-2 border-gray-200 bg-gray-100 text-gray-600">
+                        <tr>
+                            <th class="px-6 py-3">No</th>
+                            <th class="px-6 py-3">Nama</th>
+                            <th class="px-6 py-3 text-center">Angk.</th>
+                            <th class="px-6 py-3">Kategori</th>
+                            <th class="px-6 py-3">Kampus</th>
+                            <th class="px-6 py-3">Jurusan</th>
+                            <th class="px-6 py-3">Negara</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200">
+                        <template x-for="(alumni, index) in filteredData" :key="alumni.no">
+                            <tr class="hover:bg-blue-50 transition-colors">
+                                <td class="px-6 py-4 font-medium text-gray-900" x-text="index + 1"></td>
+                                <td class="px-6 py-4 font-semibold text-gray-800" x-text="alumni.nama_alumni"></td>
+                                <td class="px-6 py-4 text-center" x-text="alumni.angkatan"></td>
+                                <td class="px-6 py-4">
+                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
+                                          :class="{
+                                              'bg-green-100 text-green-800': alumni.kategori === 'PTN',
+                                              'bg-purple-100 text-purple-800': alumni.kategori === 'Luar Negeri',
+                                              'bg-yellow-100 text-yellow-800': ['PTS', 'Swasta'].includes(alumni.kategori)
+                                          }"
+                                          x-text="alumni.kategori">
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-gray-600" x-text="alumni.nama_kampus"></td>
+                                <td class="px-6 py-4 text-gray-500 italic" x-text="alumni.jurusan"></td>
+                                <td class="px-6 py-4 text-gray-600" x-text="alumni.negara"></td>
+                            </tr>
+                        </template>
+                        <tr x-show="filteredData.length === 0">
+                            <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                                Tidak ada data yang ditemukan.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer class="mt-8 text-center text-gray-500 text-sm pb-4">
+            &copy; 2025 SMK IDN Boarding School - Alumni Tracer
+        </footer>
+
+    </div>
+
+    <script>
+        const rawData = [
+            { "no": 1, "nama_alumni": "Ali Abdurrahman", "angkatan": 1, "nama_kampus": "Politeknik Negeri Batam", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Rekayasa Keamanan Siber" },
+            { "no": 2, "nama_alumni": "Irham Ahmad Rozan", "angkatan": 1, "nama_kampus": "Institut Teknologi PLN", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 3, "nama_alumni": "Maulana Hasbi", "angkatan": 1, "nama_kampus": "UIN Mataram", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tadris Bahasa Inggris" },
+            { "no": 4, "nama_alumni": "Abdullah Mukhlashin", "angkatan": 2, "nama_kampus": "Universitas Islam Madinah", "negara": "Saudi Arabia", "kategori": "Luar Negeri", "jurusan": "Computer Science" },
+            { "no": 5, "nama_alumni": "Nahl Munif Basalamah", "angkatan": 2, "nama_kampus": "Universitas Islam Madinah", "negara": "Saudi Arabia", "kategori": "Luar Negeri", "jurusan": "Computer Science" },
+            { "no": 6, "nama_alumni": "Muhammad Barra Firdaus", "angkatan": 2, "nama_kampus": "Institute Teknologi Kalimantan - Balik", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Sistem Informasi" },
+            { "no": 7, "nama_alumni": "Saeful Dama Maulidin (SADAM)", "angkatan": 2, "nama_kampus": "Universitas Negeri Semarang", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Ilmu Komputer" },
+            { "no": 8, "nama_alumni": "Yazid Musyaffa Firjatullah", "angkatan": 2, "nama_kampus": "Politeknik Negeri Media Kreatif", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Rekayasa Multimedia" },
+            { "no": 9, "nama_alumni": "Ihsan Alamal Ahmad", "angkatan": 2, "nama_kampus": "Politeknik Negeri Jakarta", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 10, "nama_alumni": "Najwan", "angkatan": 3, "nama_kampus": "Universitas Islam Madinah", "negara": "Saudi Arabia", "kategori": "Luar Negeri", "jurusan": "-" },
+            { "no": 11, "nama_alumni": "Fairuz Addailamy Harits", "angkatan": 3, "nama_kampus": "Dumlupinar Universite Kutahya", "negara": "Turkey", "kategori": "Luar Negeri", "jurusan": "Computer Science" },
+            { "no": 12, "nama_alumni": "Mohammad Rafy Dhanu Fahrezy", "angkatan": 3, "nama_kampus": "UUM (University Utara Malaysia)", "negara": "Malaysia", "kategori": "Luar Negeri", "jurusan": "International Business Management" },
+            { "no": 13, "nama_alumni": "Abdul hadi nukman zakin", "angkatan": 3, "nama_kampus": "Istabul Zaim Sabahattin University", "negara": "Turkey", "kategori": "Luar Negeri", "jurusan": "Non IT" },
+            { "no": 14, "nama_alumni": "M Praja Dinata", "angkatan": 3, "nama_kampus": "Universitas Negeri Jakarta", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika & Komputer" },
+            { "no": 15, "nama_alumni": "Malik Haqqi Rabbani Johansyah", "angkatan": 3, "nama_kampus": "Politeknik negri media kreatif jakarta", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknologi Rekayasa Multimedia" },
+            { "no": 16, "nama_alumni": "Muhammad Dzikri Rofa", "angkatan": 3, "nama_kampus": "Unila", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 17, "nama_alumni": "Muhammad Radithya Maheswara", "angkatan": 3, "nama_kampus": "Politeknik Negeri Media Kreatif", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknologi Rekayasa Multimedia" },
+            { "no": 18, "nama_alumni": "Rega Rizkan Azizan", "angkatan": 3, "nama_kampus": "Universitas Borneo Tarakan", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Komputer" },
+            { "no": 19, "nama_alumni": "Dzikra Fisichella", "angkatan": 3, "nama_kampus": "Universitas Brawijaya", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 20, "nama_alumni": "Ajriya Muhammad Arkan", "angkatan": 3, "nama_kampus": "Universitas Indonesia", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Komputer" },
+            { "no": 21, "nama_alumni": "Umar Nur Muhammad Rahmatulla", "angkatan": 3, "nama_kampus": "Universitas Brawijaya", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Administrasi Bisnis D3" },
+            { "no": 22, "nama_alumni": "Adil Fathi Abdillah", "angkatan": 3, "nama_kampus": "Universitas Negeri Pontianak", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Information System" },
+            { "no": 23, "nama_alumni": "Dzikri Razzan Athallah", "angkatan": 3, "nama_kampus": "Universitas Diponegoro", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Komputer" },
+            { "no": 24, "nama_alumni": "Ath Thoriq Arsyad Syah", "angkatan": 3, "nama_kampus": "Politeknik Negeri Jakarta", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 25, "nama_alumni": "Ahmad Ilmifi Arkan", "angkatan": 4, "nama_kampus": "Unesa", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 26, "nama_alumni": "Muhammad Hafiz", "angkatan": 4, "nama_kampus": "Institut Pertanian Bogor", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Program Study agronomi & Holtikultura" },
+            { "no": 27, "nama_alumni": "Faiz Naidito", "angkatan": 4, "nama_kampus": "UNIVERSITAS NEGERI SEMARANG", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Fakultas Hukum" },
+            { "no": 28, "nama_alumni": "Faris Zaidan", "angkatan": 4, "nama_kampus": "Bursa Uludağ Üniversitesi", "negara": "Turkey", "kategori": "Luar Negeri", "jurusan": "Faculty of Education Program Teacher Training in Computer" },
+            { "no": 29, "nama_alumni": "Fauzan Lathif Napasa", "angkatan": 4, "nama_kampus": "Politeknik Elektronika Negeri Surabaya", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Program Study Sarjana Terapan Teknologi Game" },
+            { "no": 30, "nama_alumni": "Ibrahim alfikri", "angkatan": 4, "nama_kampus": "Ccit ftui", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 31, "nama_alumni": "Ihsanta Zaki", "angkatan": 4, "nama_kampus": "Politeknik Elektronika Negeri Surabaya", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Komputer" },
+            { "no": 32, "nama_alumni": "khairie arrantisy", "angkatan": 4, "nama_kampus": "universitas negri surabaya", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Elektro" },
+            { "no": 33, "nama_alumni": "Muhamad Rafi Abdurachman Putra", "angkatan": 4, "nama_kampus": "Politeknik Negeri Jakarta", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 34, "nama_alumni": "Muhammad Tsakif Asysyauqi", "angkatan": 4, "nama_kampus": "CCIT", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 35, "nama_alumni": "Naufal Gitara Nur Insan", "angkatan": 4, "nama_kampus": "Politeknik Media Kreatif Jakarta", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Desain Grafis" },
+            { "no": 36, "nama_alumni": "Umar Andika Fatihariz", "angkatan": 4, "nama_kampus": "Universitas Pembangunan Nasional \"Veteran\" Yogyakarta", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Sistem Informasi" },
+            { "no": 37, "nama_alumni": "M Syafiq Robbani", "angkatan": 4, "nama_kampus": "Cheng Shiu University, Taiwan", "negara": "Taiwan", "kategori": "Luar Negeri", "jurusan": "Teknik Industri Manajemen" },
+            { "no": 38, "nama_alumni": "Muhammad Pandya Hanif Ramadhan", "angkatan": 4, "nama_kampus": "Politeknik Negeri Jakarta/ CCIT FTUI", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Program Study Teknik Multimedia dan Jaringan" },
+            { "no": 39, "nama_alumni": "Naufal Gagambani Sumbi", "angkatan": 4, "nama_kampus": "CCIT-FTUI", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 40, "nama_alumni": "Ridho Albab Mufarid", "angkatan": 4, "nama_kampus": "Institut Pertanian Bogor", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Vokasi Teknologi Rekayasa Komputer" },
+            { "no": 41, "nama_alumni": "Ardhimas Izzan Rafif", "angkatan": 4, "nama_kampus": "Universitas Brawijaya Malang", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknologi Informasi" },
+            { "no": 42, "nama_alumni": "Puja Jabbar Saja", "angkatan": 4, "nama_kampus": "Politeknik Negeri Batam", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Multimedia dan Jaringan" },
+            { "no": 43, "nama_alumni": "Muhammad Azzura Al Karazi", "angkatan": 4, "nama_kampus": "Universitas Pendidikan Indonesia", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Program Study Teknik Komputer" },
+            { "no": 44, "nama_alumni": "Althaf Ridha Muhammad Zaidaan Batubara", "angkatan": 5, "nama_kampus": "Universitas Airlangga", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Robotika Dan Kecerdasan Buatan" },
+            { "no": 45, "nama_alumni": "Muhammad Naufal Aulia", "angkatan": 5, "nama_kampus": "Universitas Airlangga", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknologi Sains data" },
+            { "no": 46, "nama_alumni": "Abdullah Umar Hermawan", "angkatan": 5, "nama_kampus": "Asian Pasific University (APU)", "negara": "Malaysia", "kategori": "Luar Negeri", "jurusan": "Industrial Design (3D Design)" },
+            { "no": 47, "nama_alumni": "Restu Nova", "angkatan": 5, "nama_kampus": "Sukarya Uygulamah", "negara": "Turkey", "kategori": "Luar Negeri", "jurusan": "Electric Electronic Engineering" },
+            { "no": 48, "nama_alumni": "Altaf Parves Shua Ilham", "angkatan": 5, "nama_kampus": "UGM", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tidak Diketahui" },
+            { "no": 49, "nama_alumni": "Hibban Abdurrahman Faries", "angkatan": 5, "nama_kampus": "UNPAD", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tidak Diketahui" },
+            { "no": 50, "nama_alumni": "Armand Nur Fikhri Ramadhan", "angkatan": 5, "nama_kampus": "UNJ", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tidak Diketahui" },
+            { "no": 51, "nama_alumni": "Dzakwan Daris Rachman", "angkatan": 5, "nama_kampus": "IPB", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tidak Diketahui" },
+            { "no": 52, "nama_alumni": "Kamal Hanif Mazaya", "angkatan": 5, "nama_kampus": "UNDIP", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tidak Diketahui" },
+            { "no": 53, "nama_alumni": "Muhamad Harfi Ibadurahman", "angkatan": 5, "nama_kampus": "UGM", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tidak Diketahui" },
+            { "no": 54, "nama_alumni": "Athallah Zaidan Ariq", "angkatan": 5, "nama_kampus": "UPM", "negara": "Malaysia", "kategori": "Luar Negeri", "jurusan": "Tidak Diketahui" },
+            { "no": 55, "nama_alumni": "Yasin Fitrah", "angkatan": 5, "nama_kampus": "Guilin University of Electronic Technology", "negara": "China", "kategori": "Luar Negeri", "jurusan": "-" },
+            { "no": 56, "nama_alumni": "Mustofa Dzaki", "angkatan": 6, "nama_kampus": "Universitas Brawijaya (SNBP)", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Komputer" },
+            { "no": 57, "nama_alumni": "Alfathya Gya Kirana", "angkatan": 6, "nama_kampus": "IPB", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Komunikasi Digital dan Media" },
+            { "no": 58, "nama_alumni": "Akmal Faiq Pratama", "angkatan": 6, "nama_kampus": "UI", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 59, "nama_alumni": "Naufal Althaf Budiman", "angkatan": 6, "nama_kampus": "PNJ", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 60, "nama_alumni": "M Naufal Syuja", "angkatan": 6, "nama_kampus": "Undip", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Sistem Informatika" },
+            { "no": 61, "nama_alumni": "Aly Zaki Yaza", "angkatan": 6, "nama_kampus": "UNIVERSITAS MALAYA", "negara": "Malaysia", "kategori": "Luar Negeri", "jurusan": "Computer Science" },
+            { "no": 62, "nama_alumni": "Ahmad Fathir", "angkatan": 6, "nama_kampus": "UNIVERSITAS MALAYA",
+            "negara": "Malaysia", "kategori": "Luar Negeri", "jurusan": "Computer Science" },
+            { "no": 63, "nama_alumni": "Ghatan Naufarrel A", "angkatan": 6, "nama_kampus": "UNIVERSITAS MALAYA", "negara": "Malaysia", "kategori": "Luar Negeri", "jurusan": "Computer Science" },
+            { "no": 64, "nama_alumni": "M. Fihryal Faqiy", "angkatan": 6, "nama_kampus": "Politeknik Caltex Riau", "negara": "Indonesia", "kategori": "PTS", "jurusan": "Teknologi rekayasa komputer" },
+            { "no": 65, "nama_alumni": "Naufal Syuja Kurniawan", "angkatan": 6, "nama_kampus": "UNIVERSITAS DIPONEGORO (UNDIP)", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 66, "nama_alumni": "Naufal Amar Azriansyah", "angkatan": 6, "nama_kampus": "UNIVERSITAS DIPONEGORO (UNDIP)", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Teknik Informatika" },
+            { "no": 67, "nama_alumni": "Muhammad Zaidan Firrizq", "angkatan": 6, "nama_kampus": "Politeknik Negeri Jakarta (PNJ)", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tidak Diketahui" },
+            { "no": 68, "nama_alumni": "Muhammad Putra Raditya", "angkatan": 6, "nama_kampus": "ISTANBUL SABAHATTIN ZAIM UNIVERSITY", "negara": "Turkey", "kategori": "Luar Negeri", "jurusan": "Tidak Diketahui" },
+            { "no": 69, "nama_alumni": "Rakha Sapta Fabian", "angkatan": 6, "nama_kampus": "Politeknik Negeri Media Kreatif (POLIMEDIA)", "negara": "Indonesia", "kategori": "PTN", "jurusan": "Tidak Diketahui" },
+            { "no": 70, "nama_alumni": "Nibras Salsabil", "angkatan": 6, "nama_kampus": "Guilin University of Electronic Technology", "negara": "China", "kategori": "Luar Negeri", "jurusan": "-" },
+            { "no": 71, "nama_alumni": "Abid Bhay Hakim", "angkatan": 6, "nama_kampus": "Guangxi University of Science and Technology", "negara": "China", "kategori": "Luar Negeri", "jurusan": "-" },
+            { "no": 72, "nama_alumni": "Kegan Fernando", "angkatan": 6, "nama_kampus": "Harbin Institute of Technology", "negara": "China", "kategori": "Luar Negeri", "jurusan": "-" }
+        ];
+
+        function dashboard() {
+            return {
+                search: '',
+                selectedBatch: 'all',
+                selectedCategory: 'all',
+                data: rawData,
+                
+                // Getter untuk memfilter data
+                get filteredData() {
+                    let result = this.data;
+
+                    if (this.selectedBatch !== 'all') {
+                        result = result.filter(d => d.angkatan.toString() === this.selectedBatch);
+                    }
+
+                    if (this.selectedCategory !== 'all') {
+                        if (this.selectedCategory === 'PTS') {
+                            result = result.filter(d => ['PTS', 'Swasta'].includes(d.kategori));
+                        } else {
+                            result = result.filter(d => d.kategori === this.selectedCategory);
+                        }
+                    }
+
+                    if (this.search) {
+                        const q = this.search.toLowerCase();
+                        result = result.filter(d => 
+                            d.nama_alumni.toLowerCase().includes(q) || 
+                            d.nama_kampus.toLowerCase().includes(q)
+                        );
+                    }
+
+                    // Update Charts every time filteredData changes
+                    // Using small timeout to wait for rendering logic, usually safer to call explicitly
+                    // but here we use a watcher effect below.
+                    return result;
+                },
+
+                init() {
+                    this.$watch('filteredData', () => {
+                        this.updateCharts();
+                    });
+                    
+                    // Render initial charts
+                    setTimeout(() => {
+                        this.renderCharts();
+                    }, 100);
+                },
+
+                categoryChartInstance: null,
+                campusChartInstance: null,
+
+                renderCharts() {
+                    const ctxCategory = document.getElementById('categoryChart').getContext('2d');
+                    const ctxCampus = document.getElementById('campusChart').getContext('2d');
+
+                    this.categoryChartInstance = new Chart(ctxCategory, {
+                        type: 'doughnut',
+                        data: this.getCategoryChartData(),
+                        options: { responsive: true, maintainAspectRatio: false }
+                    });
+
+                    this.campusChartInstance = new Chart(ctxCampus, {
+                        type: 'bar',
+                        data: this.getCampusChartData(),
+                        options: { 
+                            responsive: true, 
+                            maintainAspectRatio: false,
+                            scales: { y: { beginAtZero: true } }
+                        }
+                    });
+                },
+
+                updateCharts() {
+                    if (this.categoryChartInstance) {
+                        const catData = this.getCategoryChartData();
+                        this.categoryChartInstance.data = catData;
+                        this.categoryChartInstance.update();
+                    }
+                    if (this.campusChartInstance) {
+                        const campData = this.getCampusChartData();
+                        this.campusChartInstance.data = campData;
+                        this.campusChartInstance.update();
+                    }
+                },
+
+                getCategoryChartData() {
+                    const counts = { 'PTN': 0, 'Luar Negeri': 0, 'PTS': 0 };
+                    this.filteredData.forEach(d => {
+                        if (d.kategori === 'PTN') counts['PTN']++;
+                        else if (d.kategori === 'Luar Negeri') counts['Luar Negeri']++;
+                        else counts['PTS']++;
+                    });
+                    return {
+                        labels: ['PTN', 'Luar Negeri', 'PTS/Swasta'],
+                        datasets: [{
+                            data: [counts['PTN'], counts['Luar Negeri'], counts['PTS']],
+                            backgroundColor: ['#10B981', '#8B5CF6', '#F59E0B']
+                        }]
+                    };
+                },
+
+                getCampusChartData() {
+                    const campusCounts = {};
+                    this.filteredData.forEach(d => {
+                        campusCounts[d.nama_kampus] = (campusCounts[d.nama_kampus] || 0) + 1;
+                    });
+                    
+                    // Sort by count desc and take top 5
+                    const sorted = Object.entries(campusCounts)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 5);
+
+                    return {
+                        labels: sorted.map(s => s[0].length > 15 ? s[0].substring(0, 15) + '...' : s[0]),
+                        datasets: [{
+                            label: 'Jumlah Alumni',
+                            data: sorted.map(s => s[1]),
+                            backgroundColor: '#3B82F6'
+                        }]
+                    };
+                }
+            }
+        }
+    </script>
+</body>
+</html>
